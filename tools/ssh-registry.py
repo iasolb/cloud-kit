@@ -33,6 +33,7 @@ _THIS_SCRIPT = Path(__file__).resolve()
 # TOON-shaped config reader / writer
 # ---------------------------------------------------------------------------
 
+
 def parse_config(text: str) -> dict:
     """Parse a TOON-shaped nested mapping of scalars into a dict.
 
@@ -108,7 +109,9 @@ def load_config(path: Path) -> dict:
             try:
                 dev["port"] = int(dev["port"])
             except (TypeError, ValueError):
-                raise ValueError(f"device {alias!r} has a non-integer port {dev['port']!r}")
+                raise ValueError(  # noqa: B904
+                    f"device {alias!r} has a non-integer port {dev['port']!r}"
+                )
         if "locations" not in dev:
             dev["locations"] = {}
         if not isinstance(dev["locations"], dict):
@@ -125,6 +128,7 @@ def save_config(path: Path, data: dict) -> None:
 # errors
 # ---------------------------------------------------------------------------
 
+
 def die(message: str) -> None:
     print(f"error: {message}", file=sys.stderr)
     sys.exit(1)
@@ -133,6 +137,7 @@ def die(message: str) -> None:
 # ---------------------------------------------------------------------------
 # device commands
 # ---------------------------------------------------------------------------
+
 
 def cmd_device_add(args, config_path: Path) -> None:
     data = load_config(config_path)
@@ -181,21 +186,28 @@ def cmd_device_list(config_path: Path) -> None:
 # location commands
 # ---------------------------------------------------------------------------
 
+
 def cmd_location_add(args, config_path: Path) -> None:
     data = load_config(config_path)
     devices = data["devices"]
     if args.device_alias not in devices:
-        die(f"unknown device {args.device_alias!r} (register it first with 'device add')")
+        die(
+            f"unknown device {args.device_alias!r} (register it first with 'device add')"
+        )
     if not args.path:
         die("location path must be non-empty")
     locs = devices[args.device_alias]["locations"]
     if args.location_alias in locs:
-        die(f"location {args.location_alias!r} already exists under device "
-            f"{args.device_alias!r}; refusing to overwrite")
+        die(
+            f"location {args.location_alias!r} already exists under device "
+            f"{args.device_alias!r}; refusing to overwrite"
+        )
     locs[args.location_alias] = args.path
     save_config(config_path, data)
-    print(f"registered location {args.location_alias!r} under device "
-          f"{args.device_alias!r} ({args.path})")
+    print(
+        f"registered location {args.location_alias!r} under device "
+        f"{args.device_alias!r} ({args.path})"
+    )
 
 
 def cmd_location_list(args, config_path: Path) -> None:
@@ -213,6 +225,7 @@ def cmd_location_list(args, config_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # resolve (pure string and path computation; never touches the network)
 # ---------------------------------------------------------------------------
+
 
 def parse_spec(spec: str) -> tuple[str, str, str | None]:
     """Parse '<device>:<location>[/<relpath>]'. Errors are fatal."""
@@ -265,8 +278,10 @@ def resolve_side(spec: str, data: dict, which: str):
         die(f"unknown device {device!r} in {which} spec {spec!r}")
     locs = devices[device].get("locations", {})
     if location not in locs:
-        die(f"unknown location {location!r} under device {device!r} "
-            f"in {which} spec {spec!r}")
+        die(
+            f"unknown location {location!r} under device {device!r} "
+            f"in {which} spec {spec!r}"
+        )
     guard_relpath(relpath)
     dev = devices[device]
     resolved = locs[location]
@@ -307,10 +322,12 @@ def cmd_resolve(args, config_path: Path) -> None:
 # argparse
 # ---------------------------------------------------------------------------
 
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ssh-registry",
-        description="device + location alias registry with a dry-run path resolver")
+        description="device + location alias registry with a dry-run path resolver",
+    )
     sub = parser.add_subparsers(dest="command")
 
     dev = sub.add_parser("device", help="manage device aliases")
@@ -335,7 +352,9 @@ def build_parser() -> argparse.ArgumentParser:
     ll.add_argument("device_alias")
     ll.add_argument("--config", default=None)
 
-    res = sub.add_parser("resolve", help="resolve two specs to paths and a dry-run transfer")
+    res = sub.add_parser(
+        "resolve", help="resolve two specs to paths and a dry-run transfer"
+    )
     res.add_argument("--from", dest="from_spec", required=True)
     res.add_argument("--to", dest="to_spec", required=True)
     res.add_argument("--config", default=None)
@@ -346,12 +365,17 @@ def build_parser() -> argparse.ArgumentParser:
 # self-test (the gate)
 # ---------------------------------------------------------------------------
 
+
 def run_cli(*args: str) -> tuple[int, str, str]:
     """Invoke this script's real CLI as a subprocess via its own interpreter."""
     proc = subprocess.run(
         [sys.executable, str(_THIS_SCRIPT), *args],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-        timeout=60)
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
     return proc.returncode, proc.stdout or "", proc.stderr or ""
 
 
@@ -372,19 +396,44 @@ def self_test() -> int:
 
         # 2. two devices via the real CLI subprocess: one with a user and a
         #    non-default port, one with neither.
-        rc, out, err = run_cli("device", "add", "test-pc.invalid",
-                               "--host", "test-pc.invalid",
-                               "--user", "example", "--port", "2222",
-                               "--config", str(cfg))
+        rc, out, err = run_cli(
+            "device",
+            "add",
+            "test-pc.invalid",
+            "--host",
+            "test-pc.invalid",
+            "--user",
+            "example",
+            "--port",
+            "2222",
+            "--config",
+            str(cfg),
+        )
         check(rc == 0, "device add test-pc.invalid", err)
-        rc, out, err = run_cli("device", "add", "test-mac.invalid",
-                               "--host", "test-mac.invalid",
-                               "--config", str(cfg))
+        rc, out, err = run_cli(
+            "device",
+            "add",
+            "test-mac.invalid",
+            "--host",
+            "test-mac.invalid",
+            "--config",
+            str(cfg),
+        )
         check(rc == 0, "device add test-mac.invalid", err)
-        rc, out, err = run_cli("device", "add", "test-pc.invalid",
-                               "--host", "other.invalid", "--config", str(cfg))
-        check(rc != 0 and "already exists" in err,
-              "device add duplicate alias fails clearly", err)
+        rc, out, err = run_cli(
+            "device",
+            "add",
+            "test-pc.invalid",
+            "--host",
+            "other.invalid",
+            "--config",
+            str(cfg),
+        )
+        check(
+            rc != 0 and "already exists" in err,
+            "device add duplicate alias fails clearly",
+            err,
+        )
 
         # 3. two locations under each device, including the same alias name on
         #    both devices pointing at different paths.
@@ -394,106 +443,183 @@ def self_test() -> int:
             ("test-mac.invalid", "incoming", "/srv/incoming"),
             ("test-mac.invalid", "archive", "/srv/archive"),
         ):
-            rc, out, err = run_cli("location", "add", device, name, path,
-                                   "--config", str(cfg))
+            rc, out, err = run_cli(
+                "location", "add", device, name, path, "--config", str(cfg)
+            )
             check(rc == 0, f"location add {device}:{name}", err)
-        rc, out, err = run_cli("location", "add", "ghost.invalid", "x", "/tmp",
-                               "--config", str(cfg))
-        check(rc != 0 and "ghost.invalid" in err,
-              "location add unknown device fails clearly", err)
-        rc, out, err = run_cli("location", "add", "test-pc.invalid", "incoming",
-                               "C:/other", "--config", str(cfg))
-        check(rc != 0 and "already exists" in err,
-              "location add duplicate alias fails clearly", err)
+        rc, out, err = run_cli(
+            "location", "add", "ghost.invalid", "x", "/tmp", "--config", str(cfg)
+        )
+        check(
+            rc != 0 and "ghost.invalid" in err,
+            "location add unknown device fails clearly",
+            err,
+        )
+        rc, out, err = run_cli(
+            "location",
+            "add",
+            "test-pc.invalid",
+            "incoming",
+            "C:/other",
+            "--config",
+            str(cfg),
+        )
+        check(
+            rc != 0 and "already exists" in err,
+            "location add duplicate alias fails clearly",
+            err,
+        )
 
         # 3. same alias on both devices resolves independently, no collision.
-        rc, out, err = run_cli("resolve",
-                               "--from", "test-pc.invalid:incoming",
-                               "--to", "test-mac.invalid:incoming",
-                               "--config", str(cfg))
+        rc, out, err = run_cli(
+            "resolve",
+            "--from",
+            "test-pc.invalid:incoming",
+            "--to",
+            "test-mac.invalid:incoming",
+            "--config",
+            str(cfg),
+        )
         check(rc == 0, "resolve same alias on both devices", err)
         check("C:/data/incoming" in out, "pc incoming resolves to its own path")
         check("/srv/incoming" in out, "mac incoming resolves to its own path")
 
         # 4/5. resolve across the two devices with a relative path.
-        rc, out, err = run_cli("resolve",
-                               "--from", "test-mac.invalid:incoming/docs/report.pdf",
-                               "--to", "test-pc.invalid:downloads/new",
-                               "--config", str(cfg))
+        rc, out, err = run_cli(
+            "resolve",
+            "--from",
+            "test-mac.invalid:incoming/docs/report.pdf",
+            "--to",
+            "test-pc.invalid:downloads/new",
+            "--config",
+            str(cfg),
+        )
         check(rc == 0, "resolve across devices with relpath", err)
-        check("/srv/incoming/docs/report.pdf" in out,
-              "from resolved absolute path", out)
+        check(
+            "/srv/incoming/docs/report.pdf" in out, "from resolved absolute path", out
+        )
         check("C:/data/Downloads/new" in out, "to resolved absolute path", out)
         check("test-mac.invalid" in out, "from ssh target (host, no user)", out)
-        check("example" + "@" + "test-pc.invalid" + " -p 2222" in out,
-              "to ssh target (user + port)", out)
+        check(
+            "example" + "@" + "test-pc.invalid" + " -p 2222" in out,
+            "to ssh target (user + port)",
+            out,
+        )
         check("NOT EXECUTED" in out, "dry-run marker on transfer command", out)
 
         # list commands print decoded values.
         rc, out, err = run_cli("device", "list", "--config", str(cfg))
         check(rc == 0, "device list runs", err)
-        check("host: test-pc.invalid" in out and "user: example" in out
-              and "port: 2222" in out, "device list shows decoded host/user/port", out)
-        check("locations:" in out and "incoming:" in out, "device list shows locations", out)
-        rc, out, err = run_cli("location", "list", "test-mac.invalid", "--config", str(cfg))
+        check(
+            "host: test-pc.invalid" in out
+            and "user: example" in out
+            and "port: 2222" in out,
+            "device list shows decoded host/user/port",
+            out,
+        )
+        check(
+            "locations:" in out and "incoming:" in out,
+            "device list shows locations",
+            out,
+        )
+        rc, out, err = run_cli(
+            "location", "list", "test-mac.invalid", "--config", str(cfg)
+        )
         check(rc == 0, "location list runs", err)
-        check("archive: /srv/archive" in out,
-              "location list shows decoded paths", out)
+        check("archive: /srv/archive" in out, "location list shows decoded paths", out)
         rc, out, err = run_cli("location", "list", "nope.invalid", "--config", str(cfg))
-        check(rc != 0 and "nope.invalid" in err,
-              "location list unknown device fails clearly", err)
+        check(
+            rc != 0 and "nope.invalid" in err,
+            "location list unknown device fails clearly",
+            err,
+        )
 
         # 7. path-traversal guard refuses a relpath containing '..'.
-        rc, out, err = run_cli("resolve",
-                               "--from", "test-pc.invalid:incoming/../../etc/passwd",
-                               "--to", "test-mac.invalid:archive",
-                               "--config", str(cfg))
+        rc, out, err = run_cli(
+            "resolve",
+            "--from",
+            "test-pc.invalid:incoming/../../etc/passwd",
+            "--to",
+            "test-mac.invalid:archive",
+            "--config",
+            str(cfg),
+        )
         check(rc != 0, "path-traversal relpath refused")
         check(".." in err, "traversal error names the '..' segment", err)
 
         # 8. unknown device and unknown location each fail clearly, non-zero.
-        rc, out, err = run_cli("resolve",
-                               "--from", "ghost.invalid:incoming",
-                               "--to", "test-mac.invalid:archive",
-                               "--config", str(cfg))
-        check(rc != 0 and "ghost.invalid" in err,
-              "resolve unknown device fails clearly", err)
-        rc, out, err = run_cli("resolve",
-                               "--from", "test-pc.invalid:nosuch",
-                               "--to", "test-mac.invalid:archive",
-                               "--config", str(cfg))
-        check(rc != 0 and "nosuch" in err,
-              "resolve unknown location fails clearly", err)
+        rc, out, err = run_cli(
+            "resolve",
+            "--from",
+            "ghost.invalid:incoming",
+            "--to",
+            "test-mac.invalid:archive",
+            "--config",
+            str(cfg),
+        )
+        check(
+            rc != 0 and "ghost.invalid" in err,
+            "resolve unknown device fails clearly",
+            err,
+        )
+        rc, out, err = run_cli(
+            "resolve",
+            "--from",
+            "test-pc.invalid:nosuch",
+            "--to",
+            "test-mac.invalid:archive",
+            "--config",
+            str(cfg),
+        )
+        check(
+            rc != 0 and "nosuch" in err, "resolve unknown location fails clearly", err
+        )
 
         # 9. round-trip fidelity: parse back from disk in a fresh call.
         data = load_config(cfg)
         devices = data["devices"]
-        check(set(devices) == {"test-pc.invalid", "test-mac.invalid"},
-              "round-trip: device set survives")
+        check(
+            set(devices) == {"test-pc.invalid", "test-mac.invalid"},
+            "round-trip: device set survives",
+        )
         pc = devices["test-pc.invalid"]
         check(pc["host"] == "test-pc.invalid", "round-trip: pc host")
         check(pc["user"] == "example", "round-trip: pc user")
         check(pc["port"] == 2222, "round-trip: pc port")
-        check(pc["locations"]["incoming"] == "C:/data/incoming",
-              "round-trip: pc incoming path")
-        check(pc["locations"]["downloads"] == "C:/data/Downloads",
-              "round-trip: pc downloads path")
+        check(
+            pc["locations"]["incoming"] == "C:/data/incoming",
+            "round-trip: pc incoming path",
+        )
+        check(
+            pc["locations"]["downloads"] == "C:/data/Downloads",
+            "round-trip: pc downloads path",
+        )
         mac = devices["test-mac.invalid"]
         check(mac["host"] == "test-mac.invalid", "round-trip: mac host")
         check("user" not in mac, "round-trip: mac has no user")
         check("port" not in mac, "round-trip: mac has no port")
-        check(mac["locations"]["incoming"] == "/srv/incoming",
-              "round-trip: mac incoming path")
-        check(mac["locations"]["archive"] == "/srv/archive",
-              "round-trip: mac archive path")
+        check(
+            mac["locations"]["incoming"] == "/srv/incoming",
+            "round-trip: mac incoming path",
+        )
+        check(
+            mac["locations"]["archive"] == "/srv/archive",
+            "round-trip: mac archive path",
+        )
         text = cfg.read_text(encoding="utf-8")
-        check("devices:" in text and "\n  test-pc.invalid:" in text,
-              "writer emits 2-space TOON shape")
+        check(
+            "devices:" in text and "\n  test-pc.invalid:" in text,
+            "writer emits 2-space TOON shape",
+        )
         check("    port: 2222" in text, "writer emits a non-default port")
-        check(all(ln.strip() != "port: 22" for ln in text.splitlines()),
-              "writer omits the default port")
-        check("      incoming: C:/data/incoming" in text,
-              "writer emits a location line under its device")
+        check(
+            all(ln.strip() != "port: 22" for ln in text.splitlines()),
+            "writer omits the default port",
+        )
+        check(
+            "      incoming: C:/data/incoming" in text,
+            "writer emits a location line under its device",
+        )
 
         # 6. no network path anywhere: no socket import, and no subprocess call
         #    that names ssh, scp or rsync outside the dry-run string.
@@ -505,11 +631,15 @@ def self_test() -> int:
         os_spawn = "os." + "spawn"
         check(sock_import not in src, "source has no socket import at module level")
         check(sock_from not in src, "source has no socket import")
-        check(os_system not in src and os_popen not in src
-              and os_spawn not in src, "source has no os shell/exec calls")
+        check(
+            os_system not in src and os_popen not in src and os_spawn not in src,
+            "source has no os shell/exec calls",
+        )
         bad = []
         for line in src.splitlines():
-            if re.search(r"\bsubprocess\.(run|Popen|call|check_output|check_call)\s*\(", line):
+            if re.search(
+                r"\bsubprocess\.(run|Popen|call|check_output|check_call)\s*\(", line
+            ):
                 for tool in ("ssh", "scp", "rsync"):
                     if f'"{tool}"' in line or f"'{tool}'" in line:
                         bad.append(line)
@@ -528,6 +658,7 @@ def self_test() -> int:
 # ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
+
 
 def main() -> int:
     if "--self-test" in sys.argv:
